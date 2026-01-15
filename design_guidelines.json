@@ -1,0 +1,147 @@
+{
+  "project_name": "Attendance & Project Management System",
+  "design_philosophy": {
+    "name": "The Executive Blue",
+    "archetype": "The Performance Pro (Refined)",
+    "core_values": ["Clarity", "Trust", "Efficiency"],
+    "vibe": "A Swiss-style interface that feels like a high-end financial terminal. Precise, clean, and authoritative."
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Manrope",
+      "weights": ["600", "700", "800"],
+      "usage": "Use for all page titles, card headers, and modal titles. Tracking tight (-0.02em)."
+    },
+    "body": {
+      "font_family": "Public Sans",
+      "weights": ["400", "500"],
+      "usage": "Use for all data tables, inputs, and long-form text. Excellent legibility at small sizes."
+    },
+    "mono": {
+      "font_family": "JetBrains Mono",
+      "usage": "Use for IDs, API keys, or specific data metrics that need alignment."
+    }
+  },
+  "colors": {
+    "theme_strategy": "CSS Variables (HSL)",
+    "light_mode": {
+      "background": "210 40% 98%",
+      "foreground": "222 47% 11%",
+      "card": "0 0% 100%",
+      "card_foreground": "222 47% 11%",
+      "popover": "0 0% 100%",
+      "popover_foreground": "222 47% 11%",
+      "primary": "221 83% 53%",
+      "primary_foreground": "210 40% 98%",
+      "secondary": "210 40% 96.1%",
+      "secondary_foreground": "222 47% 11%",
+      "muted": "210 40% 96.1%",
+      "muted_foreground": "215 16% 47%",
+      "accent": "210 40% 96.1%",
+      "accent_foreground": "222 47% 11%",
+      "destructive": "0 84.2% 60.2%",
+      "destructive_foreground": "210 40% 98%",
+      "border": "214 32% 91%",
+      "input": "214 32% 91%",
+      "ring": "221 83% 53%",
+      "chart_1": "221 83% 53%",
+      "chart_2": "173 58% 39%",
+      "chart_3": "197 37% 24%",
+      "chart_4": "43 74% 66%",
+      "chart_5": "27 87% 67%"
+    },
+    "dark_mode": {
+      "background": "222 47% 11%",
+      "foreground": "210 40% 98%",
+      "card": "217 33% 17%",
+      "card_foreground": "210 40% 98%",
+      "popover": "217 33% 17%",
+      "popover_foreground": "210 40% 98%",
+      "primary": "217 91% 60%",
+      "primary_foreground": "222 47% 11%",
+      "secondary": "217 19% 27%",
+      "secondary_foreground": "210 40% 98%",
+      "muted": "217 19% 27%",
+      "muted_foreground": "215 20% 65%",
+      "accent": "217 19% 27%",
+      "accent_foreground": "210 40% 98%",
+      "destructive": "0 62.8% 30.6%",
+      "destructive_foreground": "210 40% 98%",
+      "border": "217 19% 27%",
+      "input": "217 19% 27%",
+      "ring": "217 91% 60%",
+      "chart_1": "220 70% 50%",
+      "chart_2": "160 60% 45%",
+      "chart_3": "30 80% 55%",
+      "chart_4": "280 65% 60%",
+      "chart_5": "340 75% 55%"
+    }
+  },
+  "layout_strategy": {
+    "dashboard_structure": "Sidebar + Topbar",
+    "grid_system": "Bento Grid Mode B (High Density)",
+    "spacing": "Generous padding (p-6, p-8) inside containers, tight gaps (gap-4) between data widgets.",
+    "container_style": "Fluid width with max-w-7xl constraint for large screens."
+  },
+  "components": {
+    "cards": {
+      "style": "Flat, 1px border, no shadow by default.",
+      "hover": "shadow-md transition-shadow duration-200",
+      "radius": "rounded-lg"
+    },
+    "buttons": {
+      "style": "Sharp corners (rounded-md), font-medium.",
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+    },
+    "inputs": {
+      "style": "bg-background border-input focus:ring-2 focus:ring-ring focus:border-transparent rounded-md h-10"
+    },
+    "tables": {
+      "style": "Simple rows, no zebra striping. 1px border-b separators. Hover effect on rows.",
+      "header": "bg-muted/50 text-muted-foreground uppercase text-xs font-bold tracking-wider"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": "Use sparingly. Only for the Topbar (sticky) and Modal overlays.",
+    "gradients": "None. Use solid colors for professionalism.",
+    "shadows": "Subtle, blue-tinted shadows (shadow-blue-500/10) to integrate with the theme."
+  },
+  "assets": {
+    "icons": "Lucide React (default)",
+    "images": {
+      "login_background": {
+        "url": "https://images.unsplash.com/photo-1621375041839-da81cd8a7295?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3MjQyMTd8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBjb3Jwb3JhdGUlMjBvZmZpY2UlMjBhcmNoaXRlY3R1cmUlMjBibHVlJTIwdG9uZXxlbnwwfHx8fDE3Njg0ODgxMjl8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Modern corporate office glass building",
+        "usage": "Full screen background for Login/Signup pages with a dark overlay (bg-slate-900/80)."
+      },
+      "placeholders": {
+        "user_avatar_1": "https://images.unsplash.com/photo-1659353220597-71b8c6a56259?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3MjQyMTd8MHwxfHNlYXJjaHwxfHxkaXZlcnNlJTIwcHJvZmVzc2lvbmFsJTIwYnVzaW5lc3MlMjBwb3J0cmFpdHN8ZW58MHx8fHwxNzY4NDg4MTM0fDA&ixlib=rb-4.1.0&q=85",
+        "user_avatar_2": "https://images.unsplash.com/photo-1659353218140-7f8f9da943fc?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3MjQyMTd8MHwxfHNlYXJjaHwyfHxkaXZlcnNlJTIwcHJvZmVzc2lvbmFsJTIwYnVzaW5lc3MlMjBwb3J0cmFpdHN8ZW58MHx8fHwxNzY4NDg4MTM0fDA&ixlib=rb-4.1.0&q=85",
+        "team_avatar": "https://images.unsplash.com/photo-1650784855038-9f4d5ed154a9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3MjQyMTd8MHwxfHNlYXJjaHw0fHxkaXZlcnNlJTIwcHJvZmVzc2lvbmFsJTIwYnVzaW5lc3MlMjBwb3J0cmFpdHN8ZW58MHx8fHwxNzY4NDg4MTM0fDA&ixlib=rb-4.1.0&q=85"
+      }
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. UPDATE THEME: Immediately update /app/frontend/src/index.css with the HSL values provided in 'colors' section.",
+    "2. INSTALL FONTS: Add Manrope and Public Sans via Google Fonts import in index.css.",
+    "3. LAYOUT: Build a 'DashboardLayout' component that includes the Sidebar and Topbar. All protected routes must use this.",
+    "4. COMPONENTS: Use Shadcn UI components but override the radius to '0.5rem' (rounded-lg) in tailwind.config.js.",
+    "5. CHARTS: Use Recharts (via Shadcn Charts) for the Attendance and Project reports. Use the 'chart_x' colors defined in the theme.",
+    "6. MOBILE: Ensure the Sidebar becomes a Sheet (Drawer) on mobile screens.",
+    "7. TESTING: Add data-testid to all inputs, buttons, and links."
+  ],
+  "universal_guidelines": [
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur) for sticky headers.",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms.",
+    "You MUST NOT center align the app container.",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations.",
+    "NEVER: use AI assistant Emoji characters like 🤖🧠 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary."
+  ]
+}
