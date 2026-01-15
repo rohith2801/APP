@@ -3,33 +3,31 @@ import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).parent.parent))
 
-from motor.motor_asyncio import AsyncIOMotorClient
 from passlib.context import CryptContext
 import os
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 import uuid
+from db_interface import get_database
 
 # Load environment variables
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-mongo_url = os.environ['MONGO_URL']
-db_name = os.environ['DB_NAME']
-
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 async def seed_database():
-    client = AsyncIOMotorClient(mongo_url)
-    db = client[db_name]
-    
+    # Get database instance
+    db = get_database()
+    await db.connect()
+
     # Clear existing data
     print("Clearing existing data...")
-    await db.users.delete_many({})
-    await db.projects.delete_many({})
-    await db.employees.delete_many({})
-    await db.attendance.delete_many({})
-    
+    await db.delete_many("users", {})
+    await db.delete_many("projects", {})
+    await db.delete_many("employees", {})
+    await db.delete_many("attendance", {})
+
     # Create users
     print("Creating users...")
     superadmin_id = str(uuid.uuid4())
@@ -58,7 +56,7 @@ async def seed_database():
         }
     ]
     
-    await db.users.insert_many(users)
+    await db.insert_many("users", users)
     print(f"Created {len(users)} users")
     
     # Create projects
@@ -94,13 +92,14 @@ async def seed_database():
         }
     ]
     
-    await db.projects.insert_many(projects)
+    await db.insert_many("projects", projects)
     print(f"Created {len(projects)} projects")
     
     # Update admin user with assigned projects
-    await db.users.update_one(
+    await db.update_one(
+        "users",
         {"id": admin_id},
-        {"$set": {"assigned_projects": [project1_id, project2_id]}}
+        {"assigned_projects": [project1_id, project2_id]}
     )
     print("Assigned projects to admin user")
     
@@ -189,7 +188,7 @@ async def seed_database():
         },
     ]
     
-    await db.employees.insert_many(employees)
+    await db.insert_many("employees", employees)
     print(f"Created {len(employees)} employees")
     
     # Create sample attendance for current month
@@ -220,10 +219,10 @@ async def seed_database():
         })
     
     if attendance_records:
-        await db.attendance.insert_many(attendance_records)
+        await db.insert_many("attendance", attendance_records)
         print(f"Created {len(attendance_records)} attendance records")
     
-    client.close()
+    await db.disconnect()
     print("\nDatabase seeded successfully!")
     print("\nLogin credentials:")
     print("Super Admin: superadmin@test.com / password123")

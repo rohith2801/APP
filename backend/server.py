@@ -2,7 +2,6 @@ from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
@@ -21,14 +20,14 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
+from db_interface import get_database
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# Initialize database abstraction (supports mongo or mysql via DB_TYPE env var)
+db_adapter = get_database()
+db = None  # Will be set to db_adapter after app startup
 
 # Security
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -176,9 +175,10 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     except JWTError:
         raise credentials_exception
     
-    user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
+    user = await db.find_one("users", {"id": user_id})
     if user is None:
         raise credentials_exception
+    user.pop("password", None)
     return user
 
 def require_role(allowed_roles: List[str]):
@@ -193,7 +193,7 @@ def require_role(allowed_roles: List[str]):
 @api_router.post("/auth/register", response_model=User)
 async def register(user_data: UserCreate):
     # Check if user exists
-    existing = await db.users.find_one({"email": user_data.email})
+    existing = await db.find_one("users", {"email": user_data.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
     
@@ -209,12 +209,12 @@ async def register(user_data: UserCreate):
     doc['created_at'] = doc['created_at'].isoformat()
     doc['password'] = hashed_password
     
-    await db.users.insert_one(doc)
+    await db.insert_one("users", doc)
     return user_obj
 
 @api_router.post("/auth/login", response_model=Token)
 async def login(credentials: UserLogin):
-    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    user = await db.find_one("users", {"email": credentials.email})
     if not user or not verify_password(credentials.password, user["password"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
@@ -238,15 +238,16 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 
 @api_router.get("/users", response_model=List[User])
 async def get_users(current_user: dict = Depends(require_role(["super_admin"]))):
-    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
+    users = await db.find("users", {})
     for user in users:
+        user.pop("password", None)
         if isinstance(user.get('created_at'), str):
             user['created_at'] = datetime.fromisoformat(user['created_at'])
     return users
 
 @api_router.post("/users", response_model=User)
 async def create_user(user_data: UserCreate, current_user: dict = Depends(require_role(["super_admin"]))):
-    existing = await db.users.find_one({"email": user_data.email})
+    existing = await db.find_one("users", {"email": user_data.email})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
     
@@ -259,7 +260,7 @@ async def create_user(user_data: UserCreate, current_user: dict = Depends(requir
     doc['created_at'] = doc['created_at'].isoformat()
     doc['password'] = hashed_password
     
-    await db.users.insert_one(doc)
+    await db.insert_one("users", doc)
     return user_obj
 
 @api_router.put("/users/{user_id}", response_model=User)
@@ -268,19 +269,20 @@ async def update_user(user_id: str, user_data: UserUpdate, current_user: dict = 
     if not update_dict:
         raise HTTPException(status_code=400, detail="No fields to update")
     
-    result = await db.users.update_one({"id": user_id}, {"$set": update_dict})
-    if result.modified_count == 0:
+    modified_count = await db.update_one("users", {"id": user_id}, update_dict)
+    if modified_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     
-    user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
+    user = await db.find_one("users", {"id": user_id})
+    user.pop("password", None)
     if isinstance(user.get('created_at'), str):
         user['created_at'] = datetime.fromisoformat(user['created_at'])
     return user
 
 @api_router.delete("/users/{user_id}")
 async def delete_user(user_id: str, current_user: dict = Depends(require_role(["super_admin"]))):
-    result = await db.users.delete_one({"id": user_id})
-    if result.deleted_count == 0:
+    deleted_count = await db.delete_one("users", {"id": user_id})
+    if deleted_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     return {"message": "User deleted successfully"}
 
@@ -289,11 +291,11 @@ async def delete_user(user_id: str, current_user: dict = Depends(require_role(["
 @api_router.get("/projects", response_model=List[Project])
 async def get_projects(current_user: dict = Depends(get_current_user)):
     if current_user["role"] == "super_admin":
-        projects = await db.projects.find({}, {"_id": 0}).to_list(1000)
+        projects = await db.find("projects", {})
     else:
         project_ids = current_user.get("assigned_projects", [])
-        projects = await db.projects.find({"id": {"$in": project_ids}}, {"_id": 0}).to_list(1000)
-    
+        projects = await db.find("projects", {"id": {"$in": project_ids}})
+
     for project in projects:
         if isinstance(project.get('created_at'), str):
             project['created_at'] = datetime.fromisoformat(project['created_at'])
@@ -304,7 +306,7 @@ async def create_project(project_data: ProjectCreate, current_user: dict = Depen
     project_obj = Project(**project_data.model_dump(), created_by=current_user["id"])
     doc = project_obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
-    await db.projects.insert_one(doc)
+    await db.insert_one("projects", doc)
     return project_obj
 
 @api_router.put("/projects/{project_id}", response_model=Project)
@@ -313,25 +315,25 @@ async def update_project(project_id: str, project_data: ProjectUpdate, current_u
     if not update_dict:
         raise HTTPException(status_code=400, detail="No fields to update")
     
-    result = await db.projects.update_one({"id": project_id}, {"$set": update_dict})
-    if result.modified_count == 0:
+    modified_count = await db.update_one("projects", {"id": project_id}, update_dict)
+    if modified_count == 0:
         raise HTTPException(status_code=404, detail="Project not found")
     
-    project = await db.projects.find_one({"id": project_id}, {"_id": 0})
+    project = await db.find_one("projects", {"id": project_id})
     if isinstance(project.get('created_at'), str):
         project['created_at'] = datetime.fromisoformat(project['created_at'])
     return project
 
 @api_router.delete("/projects/{project_id}")
 async def delete_project(project_id: str, current_user: dict = Depends(require_role(["super_admin"]))):
-    result = await db.projects.delete_one({"id": project_id})
-    if result.deleted_count == 0:
+    deleted_count = await db.delete_one("projects", {"id": project_id})
+    if deleted_count == 0:
         raise HTTPException(status_code=404, detail="Project not found")
     
     # Also delete related employees and attendance
-    await db.employees.delete_many({"project_id": project_id})
-    await db.attendance.delete_many({"project_id": project_id})
-    
+    await db.delete_many("employees", {"project_id": project_id})
+    await db.delete_many("attendance", {"project_id": project_id})
+
     return {"message": "Project deleted successfully"}
 
 # ================ EMPLOYEE ROUTES ================
@@ -350,7 +352,7 @@ async def get_employees(project_id: Optional[str] = None, current_user: dict = D
         if not project_id:
             query["project_id"] = {"$in": allowed_projects}
     
-    employees = await db.employees.find(query, {"_id": 0}).to_list(1000)
+    employees = await db.find("employees", query)
     for emp in employees:
         if isinstance(emp.get('created_at'), str):
             emp['created_at'] = datetime.fromisoformat(emp['created_at'])
@@ -364,20 +366,20 @@ async def create_employee(employee_data: EmployeeCreate, current_user: dict = De
             raise HTTPException(status_code=403, detail="Access denied to this project")
     
     # Verify project exists
-    project = await db.projects.find_one({"id": employee_data.project_id})
+    project = await db.find_one("projects", {"id": employee_data.project_id})
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     
     employee_obj = Employee(**employee_data.model_dump())
     doc = employee_obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
-    await db.employees.insert_one(doc)
+    await db.insert_one("employees", doc)
     return employee_obj
 
 @api_router.put("/employees/{employee_id}", response_model=Employee)
 async def update_employee(employee_id: str, employee_data: EmployeeUpdate, current_user: dict = Depends(get_current_user)):
     # Get employee to check project
-    employee = await db.employees.find_one({"id": employee_id})
+    employee = await db.find_one("employees", {"id": employee_id})
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
     
@@ -390,15 +392,15 @@ async def update_employee(employee_id: str, employee_data: EmployeeUpdate, curre
     if not update_dict:
         raise HTTPException(status_code=400, detail="No fields to update")
     
-    await db.employees.update_one({"id": employee_id}, {"$set": update_dict})
-    employee = await db.employees.find_one({"id": employee_id}, {"_id": 0})
+    await db.update_one("employees", {"id": employee_id}, update_dict)
+    employee = await db.find_one("employees", {"id": employee_id})
     if isinstance(employee.get('created_at'), str):
         employee['created_at'] = datetime.fromisoformat(employee['created_at'])
     return employee
 
 @api_router.delete("/employees/{employee_id}")
 async def delete_employee(employee_id: str, current_user: dict = Depends(get_current_user)):
-    employee = await db.employees.find_one({"id": employee_id})
+    employee = await db.find_one("employees", {"id": employee_id})
     if not employee:
         raise HTTPException(status_code=404, detail="Employee not found")
     
@@ -407,8 +409,8 @@ async def delete_employee(employee_id: str, current_user: dict = Depends(get_cur
         if employee["project_id"] not in current_user.get("assigned_projects", []):
             raise HTTPException(status_code=403, detail="Access denied to this project")
     
-    await db.employees.delete_one({"id": employee_id})
-    await db.attendance.delete_many({"employee_id": employee_id})
+    await db.delete_one("employees", {"id": employee_id})
+    await db.delete_many("attendance", {"employee_id": employee_id})
     return {"message": "Employee deleted successfully"}
 
 # ================ ATTENDANCE ROUTES ================
@@ -439,7 +441,7 @@ async def get_attendance(
         if not project_id:
             query["project_id"] = {"$in": allowed_projects}
     
-    attendance = await db.attendance.find(query, {"_id": 0}).to_list(1000)
+    attendance = await db.find("attendance", query)
     for att in attendance:
         if isinstance(att.get('created_at'), str):
             att['created_at'] = datetime.fromisoformat(att['created_at'])
@@ -462,7 +464,7 @@ async def create_or_update_attendance(
             raise HTTPException(status_code=403, detail="Access denied to this project")
     
     # Check if attendance record exists
-    existing = await db.attendance.find_one({
+    existing = await db.find_one("attendance", {
         "employee_id": employee_id,
         "project_id": project_id,
         "month": month,
@@ -471,14 +473,15 @@ async def create_or_update_attendance(
     
     if existing:
         # Update existing
-        await db.attendance.update_one(
+        await db.update_one(
+            "attendance",
             {"id": existing["id"]},
-            {"$set": {
+            {
                 "records": attendance_data.records,
                 "updated_at": datetime.now(timezone.utc).isoformat()
-            }}
+            }
         )
-        updated = await db.attendance.find_one({"id": existing["id"]}, {"_id": 0})
+        updated = await db.find_one("attendance", {"id": existing["id"]})
         if isinstance(updated.get('created_at'), str):
             updated['created_at'] = datetime.fromisoformat(updated['created_at'])
         if isinstance(updated.get('updated_at'), str):
@@ -496,7 +499,7 @@ async def create_or_update_attendance(
         doc = attendance_obj.model_dump()
         doc['created_at'] = doc['created_at'].isoformat()
         doc['updated_at'] = doc['updated_at'].isoformat()
-        await db.attendance.insert_one(doc)
+        await db.insert_one("attendance", doc)
         return attendance_obj
 
 # ================ DASHBOARD ROUTES ================
@@ -504,32 +507,32 @@ async def create_or_update_attendance(
 @api_router.get("/dashboard/stats", response_model=DashboardStats)
 async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     if current_user["role"] == "super_admin":
-        total_projects = await db.projects.count_documents({"status": "active"})
-        total_employees = await db.employees.count_documents({"status": "active"})
-        total_admins = await db.users.count_documents({"role": "admin", "status": "active"})
-        
+        total_projects = await db.count_documents("projects", {"status": "active"})
+        total_employees = await db.count_documents("employees", {"status": "active"})
+        total_admins = await db.count_documents("users", {"role": "admin", "status": "active"})
+
         # Get current month attendance summary
         now = datetime.now(timezone.utc)
-        attendance_records = await db.attendance.find({
+        attendance_records = await db.find("attendance", {
             "month": now.month,
             "year": now.year
-        }, {"_id": 0}).to_list(10000)
+        })
     else:
         allowed_projects = current_user.get("assigned_projects", [])
         total_projects = len(allowed_projects)
-        total_employees = await db.employees.count_documents({
+        total_employees = await db.count_documents("employees", {
             "project_id": {"$in": allowed_projects},
             "status": "active"
         })
         total_admins = 0
         
         now = datetime.now(timezone.utc)
-        attendance_records = await db.attendance.find({
+        attendance_records = await db.find("attendance", {
             "project_id": {"$in": allowed_projects},
             "month": now.month,
             "year": now.year
-        }, {"_id": 0}).to_list(10000)
-    
+        })
+
     # Calculate attendance summary
     attendance_summary = {"present": 0, "absent": 0, "leave": 0, "holiday": 0}
     for record in attendance_records:
@@ -570,15 +573,15 @@ async def export_report(
         query["year"] = year
     
     # Get data
-    attendance_records = await db.attendance.find(query, {"_id": 0}).to_list(10000)
-    
+    attendance_records = await db.find("attendance", query)
+
     # Get employee and project details
     employee_ids = list(set([r["employee_id"] for r in attendance_records]))
-    employees = await db.employees.find({"id": {"$in": employee_ids}}, {"_id": 0}).to_list(1000)
+    employees = await db.find("employees", {"id": {"$in": employee_ids}}) if employee_ids else []
     employee_map = {e["id"]: e for e in employees}
     
     project_ids = list(set([r["project_id"] for r in attendance_records]))
-    projects = await db.projects.find({"id": {"$in": project_ids}}, {"_id": 0}).to_list(1000)
+    projects = await db.find("projects", {"id": {"$in": project_ids}}) if project_ids else []
     project_map = {p["id"]: p for p in projects}
     
     if format == "pdf":
@@ -723,6 +726,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+@app.on_event("startup")
+async def startup_db_client():
+    global db
+    await db_adapter.connect()
+    db = db_adapter
+    logger.info(f"Database initialized with DB_TYPE={os.environ.get('DB_TYPE', 'mongo')}")
+
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    await db_adapter.disconnect()
