@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 import uuid
 
 # Load environment variables
-load_dotenv(Path(__file__).parent.parent / '.env')
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
 
 mongo_url = os.environ['MONGO_URL']
 db_name = os.environ['DB_NAME']
